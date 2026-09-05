@@ -14,7 +14,7 @@ use bytes::{Bytes, BytesMut};
 use skeg_resp3::{Frame, FrameDecoder, ProtoVersion, encode_frame};
 use skeg_rigging::prelude::*;
 use skeg_rigging_net::RecordEnvelope;
-use skeg_rigging_net_resp3::Resp3Tenant;
+use skeg_rigging_net_resp3::{Resp3Connection, Resp3Tenant};
 
 const DIM: u32 = 4;
 
@@ -191,6 +191,7 @@ fn dispatch(frame: Frame, records: &[MockRecord]) -> Frame {
             Frame::Array(out)
         }
         "SKEG.VINDEX.CREATE" | "SKEG.VSET" | "SET" => Frame::Simple("OK".into()),
+        "TEST.BACKPRESSURE" => Frame::Error("BACKPRESSURE memory budget exhausted".into()),
         other => Frame::Error(format!("MOCK unknown cmd {other}")),
     }
 }
@@ -271,4 +272,17 @@ fn iter_vectors_is_empty_on_resp3() {
     let tenant = Resp3Tenant::connect(&endpoint, TenantId::ZERO, None).expect("connect");
     let v: Vec<_> = tenant.iter_vectors().collect();
     assert!(v.is_empty(), "iter_vectors should be empty over RESP3");
+}
+
+#[test]
+fn backpressure_remains_retryable_after_resp3_roundtrip() {
+    let port = run_mock(fixture());
+    let endpoint = format!("127.0.0.1:{port}");
+    let mut connection = Resp3Connection::connect(&endpoint, None).expect("connect");
+
+    let error = connection
+        .call("TEST.BACKPRESSURE", &[])
+        .expect_err("mock must reject the command");
+
+    assert!(error.is_retryable());
 }
