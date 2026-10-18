@@ -201,8 +201,8 @@ pub(crate) fn vindex_info(
 
 /// `SKEG.VINDEX.INFO <name>`, read as the Map the server answers: `dim` an
 /// integer that fits a u32, `count` a non-negative integer, both required.
-/// The server's own error (an index not found among them) is returned as
-/// it said it.
+/// The server's own error (an index not found among them) comes back from
+/// `call` as `NetError::Remote`, as it said it.
 pub(crate) fn vindex_info_map(
     conn: &mut Resp3Connection,
     index_name: &str,
@@ -213,7 +213,6 @@ pub(crate) fn vindex_info_map(
     )?;
     let pairs = match reply {
         Frame::Map(pairs) => pairs,
-        Frame::Error(e) => return Err(NetError::Remote(e)),
         other => {
             return Err(NetError::Protocol(format!(
                 "VINDEX.INFO {index_name}: expected Map, got {other:?}"

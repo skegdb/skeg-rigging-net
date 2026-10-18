@@ -33,7 +33,9 @@ impl Resp3Writer {
         index_name: &str,
     ) -> Result<Self, NetError> {
         let arg = |s: &str| Bytes::copy_from_slice(s.as_bytes());
-        let reply = conn.call(
+        // A refusal comes back as `NetError::Remote` from `call`, as the
+        // server said it.
+        conn.call(
             "SKEG.VINDEX.CREATE",
             &[
                 arg(index_name),
@@ -47,9 +49,6 @@ impl Resp3Writer {
                 arg("IFNOTEXISTS"),
             ],
         )?;
-        if let Frame::Error(e) = reply {
-            return Err(NetError::Remote(e));
-        }
         let info = crate::tenant::vindex_info_map(&mut conn, index_name)?;
         if info.dim != embedding_dim || info.kind.as_deref() != Some("f32") {
             return Err(NetError::Protocol(format!(
