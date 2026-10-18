@@ -220,3 +220,20 @@ fn missing_index_info_preserves_the_remote_error() {
     assert_eq!(words(&observed[1]), ["SKEG.VINDEX.INFO", "idx"]);
     assert!(refused, "missing index did not preserve Remote error");
 }
+
+#[test]
+fn an_existing_index_of_another_dim_is_refused() {
+    let info = Frame::Map(vec![
+        (Frame::Simple("dim".into()), Frame::Integer(8)),
+        (Frame::Simple("count".into()), Frame::Integer(3)),
+        (Frame::Simple("kind".into()), Frame::Simple("f32".into())),
+    ]);
+    let mut mock = Mock::new(vec![Frame::Simple("OK".into()), info]);
+    let connection = Resp3Connection::connect(&mock.endpoint, None).unwrap();
+    let result = Resp3Writer::ensure(connection, 4, "idx");
+    let refused = matches!(&result, Err(NetError::Protocol(message)) if message.contains("dim 8"));
+    drop(result);
+    let observed = mock.finish();
+    assert_eq!(words(&observed[2]), ["SKEG.VINDEX.INFO", "idx"]);
+    assert!(refused, "an index of another dimension was taken as the one asked for");
+}
