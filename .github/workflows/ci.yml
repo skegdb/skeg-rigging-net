@@ -1,0 +1,15 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ci:
+    uses: skegdb/.github/.github/workflows/rust-ci.yml@main
+    with:
+      msrv: "1.88"
+      # The crate sources are vendored byte for byte by Skeg and pinned by
+      # hash there; formatting them would make the two copies differ.
+      run_fmt: false

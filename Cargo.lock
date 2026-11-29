@@ -863,6 +863,8 @@ checksum = "0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64"
 [[package]]
 name = "skeg-resp3"
 version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b5adf40d86a4179dc07e5751860eea0955debee38ee2131d27dd5638077c0cb8"
 dependencies = [
  "bytes",
  "thiserror",
@@ -871,6 +873,8 @@ dependencies = [
 [[package]]
 name = "skeg-rigging"
 version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d25c686f8f0f7757aeeffd6683550101fedf56c8c075aed85420028889496f6f"
 dependencies = [
  "bytes",
  "thiserror",
