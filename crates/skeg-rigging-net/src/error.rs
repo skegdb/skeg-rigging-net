@@ -37,3 +37,22 @@ pub enum NetError {
     #[error("malformed location: {0}")]
     BadLocation(String),
 }
+
+impl NetError {
+    /// Whether retrying the operation may succeed without changing the
+    /// request.
+    ///
+    /// RESP3 carries admission classes as the first whitespace-delimited
+    /// word of an error. Match complete codes so similarly prefixed server
+    /// errors cannot accidentally enter a retry loop.
+    #[must_use]
+    pub fn is_retryable(&self) -> bool {
+        let Self::Remote(message) = self else {
+            return false;
+        };
+        matches!(
+            message.split_ascii_whitespace().next(),
+            Some("BACKPRESSURE" | "RATELIMITED")
+        )
+    }
+}

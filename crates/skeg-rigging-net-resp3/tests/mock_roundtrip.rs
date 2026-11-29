@@ -14,7 +14,7 @@ use bytes::{Bytes, BytesMut};
 use skeg_resp3::{Frame, FrameDecoder, ProtoVersion, encode_frame};
 use skeg_rigging::prelude::*;
 use skeg_rigging_net::RecordEnvelope;
-use skeg_rigging_net_resp3::Resp3Tenant;
+use skeg_rigging_net_resp3::{Resp3Connection, Resp3Tenant};
 
 const DIM: u32 = 4;
 
@@ -134,10 +134,12 @@ fn dispatch(frame: Frame, records: &[MockRecord]) -> Frame {
             ),
             (Frame::Bulk(Bytes::from_static(b"proto")), Frame::Integer(3)),
         ]),
-        "SKEG.VINDEX.LIST" => Frame::Array(vec![Frame::Bulk(Bytes::from(format!(
-            "name=hansa dim={DIM} kind=f32 backend=flat n_vectors={}",
-            records.len()
-        )))]),
+        "SKEG.VINDEX.INFO" => Frame::Map(vec![
+            (Frame::Simple("dim".into()), Frame::Integer(i64::from(DIM))),
+            (Frame::Simple("kind".into()), Frame::Simple("f32".into())),
+            (Frame::Simple("backend".into()), Frame::Simple("flat".into())),
+            (Frame::Simple("count".into()), Frame::Integer(records.len() as i64)),
+        ]),
         "SKEG.VSEARCH" => {
             // args: [index, k, l_search, vector_bytes]
             let _index = &args[0];
@@ -191,6 +193,7 @@ fn dispatch(frame: Frame, records: &[MockRecord]) -> Frame {
             Frame::Array(out)
         }
         "SKEG.VINDEX.CREATE" | "SKEG.VSET" | "SET" => Frame::Simple("OK".into()),
+        "TEST.BACKPRESSURE" => Frame::Error("BACKPRESSURE memory budget exhausted".into()),
         other => Frame::Error(format!("MOCK unknown cmd {other}")),
     }
 }
@@ -271,4 +274,17 @@ fn iter_vectors_is_empty_on_resp3() {
     let tenant = Resp3Tenant::connect(&endpoint, TenantId::ZERO, None).expect("connect");
     let v: Vec<_> = tenant.iter_vectors().collect();
     assert!(v.is_empty(), "iter_vectors should be empty over RESP3");
+}
+
+#[test]
+fn backpressure_remains_retryable_after_resp3_roundtrip() {
+    let port = run_mock(fixture());
+    let endpoint = format!("127.0.0.1:{port}");
+    let mut connection = Resp3Connection::connect(&endpoint, None).expect("connect");
+
+    let error = connection
+        .call("TEST.BACKPRESSURE", &[])
+        .expect_err("mock must reject the command");
+
+    assert!(error.is_retryable());
 }
